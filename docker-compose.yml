@@ -1,0 +1,41 @@
+x-db-env: &db-env
+  POSTGRES_DB: ${POSTGRES_DB:-django}
+  POSTGRES_USER: ${POSTGRES_USER:-django}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-django}
+
+services:
+  web:
+    build: .
+    environment:
+      <<: *db-env
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      default:
+        aliases:
+          - django
+
+  db:
+    image: postgres:17-alpine
+    environment: *db-env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web
+
+volumes:
+  postgres_data:
