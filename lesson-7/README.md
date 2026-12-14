@@ -46,6 +46,12 @@ kubectl get pods,hpa
 kubectl get service django-app   # EXTERNAL-IP — адреса застосунку, відкрити /admin/
 ```
 
+Повторний запуск тієї ж команди згенерує новий пароль, а БД пам'ятає старий. Для оновлення чарта:
+
+```bash
+helm upgrade django-app charts/django-app --reuse-values
+```
+
 ## 5. Видалення
 
 ```bash

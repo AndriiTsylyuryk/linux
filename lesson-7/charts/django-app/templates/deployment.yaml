@@ -12,6 +12,11 @@ spec:
       labels:
         app: {{ .Release.Name }}
     spec:
+      initContainers:
+        # без цього Django стартує раніше за БД і перезапускається
+        - name: wait-for-db
+          image: postgres:17-alpine
+          command: ["sh", "-c", "until pg_isready -h {{ .Release.Name }}-postgres -U {{ .Values.config.POSTGRES_USER }}; do sleep 2; done"]
       containers:
         - name: django
           image: "{{ required "set image.repository" .Values.image.repository }}:{{ .Values.image.tag }}"
