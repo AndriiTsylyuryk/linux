@@ -1,0 +1,14 @@
+# Terraform підставляє сюди реальні значення
+applications: []
+# - name: django-app
+#   namespace: django
+#   repoURL: https://github.com/user/repo.git
+#   path: charts/django-app
+#   targetRevision: main
+#   helmParameters: {image.repository: "..."}
+
+repositories: []
+# - name: charts
+#   url: https://github.com/user/repo.git
+#   username: ""
+#   password: ""
