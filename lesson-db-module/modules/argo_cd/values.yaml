@@ -1,0 +1,8 @@
+configs:
+  params:
+    # TLS не налаштовуємо, тому сервер відповідає по HTTP
+    server.insecure: true
+
+server:
+  service:
+    type: LoadBalancer
