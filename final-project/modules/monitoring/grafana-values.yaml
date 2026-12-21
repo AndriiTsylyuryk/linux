@@ -1,0 +1,39 @@
+persistence:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server.monitoring.svc.cluster.local
+        access: proxy
+        isDefault: true
+
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        folder: ""
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+# Дашборди з grafana.com, під'єднуються до джерела Prometheus
+dashboards:
+  default:
+    node-exporter:
+      gnetId: 1860 # Node Exporter Full: CPU, пам'ять, диск, мережа вузлів
+      revision: 37
+      datasource: Prometheus
+    kubernetes-cluster:
+      gnetId: 315 # Kubernetes cluster monitoring: поди, контейнери, ресурси
+      revision: 3
+      datasource: Prometheus
