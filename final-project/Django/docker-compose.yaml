@@ -1,0 +1,31 @@
+# Локальний запуск: docker compose up --build, застосунок на http://localhost:8000
+x-db-env: &db-env
+  POSTGRES_DB: django
+  POSTGRES_USER: django
+  POSTGRES_PASSWORD: django
+
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *db-env
+      POSTGRES_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment: *db-env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:

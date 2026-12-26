@@ -1,0 +1,71 @@
+// Збирає образ Django через Kaniko, пушить в ECR і оновлює тег у values.yaml.
+// Argo CD помічає новий коміт у main і розгортає новий образ.
+// ECR_REPOSITORY, CHART_REPO_URL, CHART_VALUES_PATH, AWS_REGION і креденшели github-credentials задає Jenkins (Terraform + JCasC).
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: jenkins-agent
+  containers:
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:v1.23.2-debug
+      command: ["sleep"]
+      args: ["infinity"]
+    - name: git
+      image: alpine/git:latest
+      command: ["sleep"]
+      args: ["infinity"]
+'''
+    }
+  }
+
+  stages {
+    stage('Prepare') {
+      steps {
+        script {
+          // Коміт, який зробив сам pipeline, не повинен запускати нову збірку
+          def msg = sh(script: 'git log -1 --pretty=%B', returnStdout: true)
+          if (msg.contains('[skip ci]')) {
+            currentBuild.result = 'NOT_BUILT'
+            error('Пропускаємо: коміт від CI')
+          }
+          env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+        }
+      }
+    }
+
+    stage('Build and push image') {
+      steps {
+        container('kaniko') {
+          // До ECR Kaniko входить сам через роль Pod Identity
+          sh '/kaniko/executor --context "$WORKSPACE/final-project/Django" --dockerfile "$WORKSPACE/final-project/Django/Dockerfile" --destination "$ECR_REPOSITORY:$IMAGE_TAG"'
+        }
+      }
+    }
+
+    stage('Update chart tag') {
+      steps {
+        container('git') {
+          withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
+            sh '''
+              set -e
+              AUTH_URL=$(echo "$CHART_REPO_URL" | sed "s|https://|https://$GIT_USER:$GIT_TOKEN@|")
+              rm -rf chart-repo
+              git clone --depth 1 --branch main "$AUTH_URL" chart-repo
+              cd chart-repo
+              sed -i "s|^  tag:.*|  tag: \\"$IMAGE_TAG\\"|" "$CHART_VALUES_PATH"
+              git config user.name jenkins
+              git config user.email jenkins@ci.local
+              git add "$CHART_VALUES_PATH"
+              git commit -m "ci: django-app image tag $IMAGE_TAG [skip ci]"
+              git push origin HEAD:main
+            '''
+          }
+        }
+      }
+    }
+  }
+}

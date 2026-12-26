@@ -1,0 +1,38 @@
+image:
+  repository: "" # URL з `terraform output ecr_repository_url`
+  tag: latest
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8000
+
+# Зовнішня БД (наприклад, RDS). Порожньо — у кластері піднімається власний Postgres
+database:
+  host: ""
+
+# Несекретні змінні середовища з теми 4 (потрапляють у ConfigMap)
+config:
+  POSTGRES_DB: django
+  POSTGRES_USER: django
+  POSTGRES_PORT: "5432"
+  DJANGO_DEBUG: "0"
+  # shortcut: приймає будь-який Host, бо DNS LoadBalancer наперед невідомий; з власним доменом — вказати його
+  DJANGO_ALLOWED_HOSTS: "*"
+
+# Секрети не зберігаються в git: передаються через --set під час встановлення
+secret:
+  postgresPassword: ""
+  djangoSecretKey: ""
+
+resources:
+  requests:
+    cpu: 100m # від цього значення HPA рахує відсоток завантаження
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
